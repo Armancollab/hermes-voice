@@ -1,0 +1,18 @@
+[project]
+name = "hermes-voice-client"
+version = "0.1.0"
+description = "A real-time voice interface for Hermes Agent"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+	"python-dotenv>=1.2.2",
+	"pipecat-ai>=1.1.0",
+	"websockets>=16.0",
+	"loguru>=0.7.3",
+]
+
+[project.optional-dependencies]
+client = ["pyaudio>=0.2.14"]
+
+[project.scripts]
+hermes-voice-server = "server:cli"
