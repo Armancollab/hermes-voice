@@ -1,152 +1,38 @@
-# Hermes Voice Client
+# Hermes Voice
 
-A real-time voice interface for [Hermes Agent](https://hermes-agent.nousresearch.com/) by Nous Research.
+A fast and lightweight voice client for [Hermes Agent](https://hermes-agent.nousresearch.com/). Talks via Deepgram, runs on Pipecat.
+The server builds the pipeline, and the client connects to play and record audio.
 
-## Overview
-
-This is a desktop voice client that uses:
-- **Deepgram** (nova-3) for speech-to-text
-- **Hermes Agent** as the LLM brain
-- **Deepgram TTS** for text-to-speech
-- **Pipecat** for the audio pipeline
-- **WebSocket** (Protobuf) for client-server communication
-
-It has two components:
-- `server.py` — runs on your host/VPS, connects to Hermes Agent and builds the audio pipeline
-- `client.py` — runs on your Windows/Mac desktop, captures mic audio and plays responses
-
-Audio flows: **Mic → WebSocket → STT → LLM → TTS → WebSocket → Speakers**
-
-## Prerequisites
-
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/) (package manager)
-- **macOS only:** PortAudio system library (`brew install portaudio`)
-- A working Hermes Agent instance (or any OpenAI-compatible endpoint)
-- API keys for Deepgram and Hermes Agent
+## You'll need
+- Python 3.11+
+- `uv` (or pip)
+- PortAudio if you're on a Mac (`brew install portaudio`)
+- A working Hermes Agent instance
+- Deepgram API keys
 
 ## Setup
-
-### 1. Clone and install
-
 ```bash
 git clone https://github.com/Armancollab/pipecat-quickstart
 cd pipecat-quickstart
-uv sync --extra client  # includes pyaudio for mic/speaker (use just `uv sync` for server-only deployments)
+uv sync --extra client  # Just `uv sync` if you only need the server
 ```
+Copy `.env.example` to `.env` and fill it out.
 
-### 2. Configure environment
+## Running it
+You can run both on your local machine, or put the server on a VPS.
 
-Copy `.env.example` to `.env` and fill in your credentials:
-
-```env
-DEEPGRAM_API_KEY=your_deepgram_api_key
-HERMES_API_KEY=your_hermes_api_key
-HERMES_BASE_URL=http://your-hermes-ip:8642/v1
-HERMES_MODEL=hermes-agent
-```
-
-## Deployment Options
-
-There are three ways to run this project. Pick the one that fits your setup.
-
-### Option 1: Localhost (same machine)
-
-Run server and client on your desktop. No networking needed.
-
-**`.env` settings:**
-```env
-HOST=127.0.0.1
-PORT=7860
-SERVER_WS_URL=ws://127.0.0.1:7860
-```
-
-**Run:**
+For local runs:
 ```bash
-# Terminal 1 — start the server
-uv run python server.py
+# terminal 1
+uv run python -m hermes_voice.server
 
-# Terminal 2 — start the client
-uv run python client.py
+# terminal 2
+uv run python -m hermes_voice.client
 ```
 
-### Option 2: Remote VPS with Tailscale (or direct IP)
+If you're running the server remotely, **getting the connection right is crucial**. I highly recommend using Tailscale to link them securely. Just grab your Tailscale IP, drop it into the client's `.env` as `SERVER_WS_URL=ws://<tailscale-ip>:7860`, and make sure port `7860` is open on the server. If you don't use Tailscale, you'll want to put it behind Caddy with secure WSS.
 
-Run server on a VPS, connect from your desktop over a Tailscale VPN (or public IP). Traffic is plain WebSocket — on Tailscale it's encrypted by WireGuard automatically. **Warning:** Using a direct public IP without Tailscale or a VPN sends microphone audio unencrypted over the internet. Prefer Option 3 (WSS) for public deployments without Tailscale.
-
-**Server `.env`:**
-```env
-HOST=0.0.0.0
-PORT=7860
-```
-
-**Client `.env`:**
-```env
-SERVER_WS_URL=ws://<tailscale-ip-or-public-ip>:7860
-```
-
-**Run server on VPS:**
-```bash
-uv run python server.py
-```
-
-**Run client on desktop:**
-```bash
-uv run python client.py
-```
-
-> Make sure port 7860/TCP is open in the server's firewall.
-
-### Option 3: Remote VPS with Domain (Secure WSS)
-
-Run server on a VPS and use a domain with SSL. The server itself is plain WS — place **Caddy** (or Nginx) in front to terminate TLS.
-
-**Caddy config** (`/etc/caddy/Caddyfile`):
-```caddy
-hermes.your-domain.com {
-    reverse_proxy localhost:7860
-}
-```
-
-**Server `.env`:**
-```env
-HOST=127.0.0.1
-PORT=7860
-```
-
-**Client `.env`:**
-```env
-SERVER_WS_URL=wss://hermes.your-domain.com
-```
-
-**Run:**
-```bash
-# On VPS — start server (Caddy proxies WSS -> WS)
-uv run python server.py
-
-# On desktop — client connects securely via WSS
-uv run python client.py
-```
-
-```bash
-sudo caddy reload
-```
-
-## Firewall Reference
-
-| Port | Protocol | Purpose |
-|------|----------|---------|
-| 7860 | TCP | WebSocket audio stream (keep private behind firewall/Caddy) |
-| 443  | TCP | HTTPS / WSS (public, for Caddy reverse proxy) |
-| 80   | TCP | HTTP / ACME challenge (public, for Let's Encrypt cert renewal) |
-
-## About Hermes Agent
-
-Hermes Agent is an open-source autonomous AI agent by [Nous Research](https://nousresearch.com/). Key features:
-- Persistent memory across sessions
-- Self-improving skills (GEPA closed learning loop)
-- Multi-platform gateway (Telegram, Discord, CLI, etc.)
-- 40+ built-in tools
-- MIT licensed, fully self-hostable
-
-Learn more at [hermes-agent.nousresearch.com](https://hermes-agent.nousresearch.com/).
+## Wake Word
+It comes with a wake word ("jarvis").
+Until you say it, the client sits locally and doesn't send anything over the network. Once triggered, it streams until you stop talking.
+Want to use a different one? Set `WAKEWORD_MODEL_PATH` in your `.env` to any ONNX wake word model you have. You can easily download plenty of them from the [home-assistant-wakewords-collection](https://github.com/fwartner/home-assistant-wakewords-collection) repo.

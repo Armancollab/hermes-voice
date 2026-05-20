@@ -64,7 +64,6 @@ async def run_bot(transport):
         base_url=os.environ.get("HERMES_BASE_URL"),
         settings=OpenAILLMService.Settings(
             model=os.getenv("HERMES_MODEL", "hermes-agent"),
-            extra={"stream": True}
         )
     )
     context = LLMContext(messages=[{"role": "system", "content": system_instruction}])

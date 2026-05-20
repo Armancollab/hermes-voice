@@ -1,3 +1,5 @@
 .vscode/
 .env
-ROADMAP.md
+__pycache__/
+.venv/
+*.egg-info/
